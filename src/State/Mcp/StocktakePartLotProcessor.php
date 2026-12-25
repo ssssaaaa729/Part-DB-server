@@ -25,9 +25,14 @@ namespace App\State\Mcp;
 use App\Entity\Parts\Part;
 use App\Mcp\DTO\StocktakePartLotInput;
 use App\Services\Parts\PartLotWithdrawAddHelper;
+use App\Services\Parts\StockVersion;
 use App\Settings\AISettings\McpSettings;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\OptimisticLockException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Performs a stocktake on a part lot, setting its amount to the given actual value, mirroring
@@ -42,6 +47,7 @@ final class StocktakePartLotProcessor extends AbstractPartLotStockProcessor
         AuthorizationCheckerInterface $authorizationChecker,
         McpSettings $mcpSettings,
         private readonly PartLotWithdrawAddHelper $withdrawAddHelper,
+        private readonly TranslatorInterface $translator,
     ) {
         parent::__construct($entityManager, $authorizationChecker, $mcpSettings);
     }
@@ -57,9 +63,17 @@ final class StocktakePartLotProcessor extends AbstractPartLotStockProcessor
         $timestamp = $this->parseTimestamp($data->timestamp);
         $part = $this->resolvePart($lot);
 
+        if (!hash_equals(StockVersion::forLot($lot), $data->expectedVersion)) {
+            throw new ConflictHttpException($this->translator->trans('stock.version_conflict'));
+        }
+
         //PartStockChangedLogEntry::stocktake() requires a non-nullable string comment, unlike this helper's own signature
-        $this->withdrawAddHelper->stocktake($lot, $data->actualAmount, $data->comment ?? '', $timestamp);
-        $this->entityManager->flush();
+        try {
+            $this->withdrawAddHelper->stocktake($lot, $data->actualAmount, $data->comment ?? '', $timestamp);
+            $this->entityManager->flush();
+        } catch (OptimisticLockException) {
+            throw new BadRequestHttpException($this->translator->trans('stock.version_conflict'));
+        }
 
         return $part;
     }

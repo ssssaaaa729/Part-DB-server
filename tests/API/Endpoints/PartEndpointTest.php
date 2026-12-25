@@ -70,6 +70,42 @@ final class PartEndpointTest extends CrudEndpointTestCase
         $this->_testDeleteItem(1);
     }
 
+    public function testStockRelevantPatchRequiresCurrentVersionToken(): void
+    {
+        $client = self::createAuthenticatedClient();
+        $partResponse = $client->request('GET', '/api/parts/1');
+        self::assertResponseIsSuccessful();
+        $part = $partResponse->toArray();
+        self::assertArrayHasKey('stock_revision', $part);
+        self::assertArrayHasKey('stock_version', $part);
+
+        $response = $client->request('PATCH', '/api/parts/1', [
+            'json' => ['partUnit' => '/api/measurement_units/1'],
+            'headers' => ['Content-Type' => 'application/merge-patch+json'],
+        ]);
+        self::assertResponseStatusCodeSame(428);
+
+        $response = $client->request('PATCH', '/api/parts/1', [
+            'json' => ['partUnit' => '/api/measurement_units/1'],
+            'headers' => [
+                'Content-Type' => 'application/merge-patch+json',
+                'If-Match' => '"v1-0-0"',
+            ],
+        ]);
+        self::assertResponseStatusCodeSame(412);
+
+        $currentVersion = '"v1-'.$part['stock_revision'].'"';
+        $response = $client->request('PATCH', '/api/parts/1', [
+            'json' => ['partUnit' => '/api/measurement_units/1'],
+            'headers' => [
+                'Content-Type' => 'application/merge-patch+json',
+                'If-Match' => $currentVersion,
+            ],
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertGreaterThan($part['stock_revision'], $response->toArray()['stock_revision']);
+    }
+
     public function testMasterPictureAttachmentPatchWithIRI(): void
     {
         $client = static::createAuthenticatedClient();

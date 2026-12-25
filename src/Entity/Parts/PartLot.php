@@ -37,6 +37,7 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\Serializer\Filter\PropertyFilter;
 use App\ApiPlatform\Filter\LikeFilter;
+use App\ApiPlatform\PartLotPatchProcessor;
 use App\Validator\Constraints\Year2038BugWorkaround;
 use Doctrine\DBAL\Types\Types;
 use App\Entity\Base\AbstractDBElement;
@@ -49,6 +50,7 @@ use App\Validator\Constraints\ValidPartLot;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\SerializedName;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
@@ -71,7 +73,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         new Get(security: 'is_granted("read", object)'),
         new GetCollection(security: 'is_granted("@parts.read")'),
         new Post(securityPostDenormalize: 'is_granted("create", object)'),
-        new Patch(security: 'is_granted("edit", object)'),
+        new Patch(security: 'is_granted("edit", object)', processor: PartLotPatchProcessor::class),
         new Delete(security: 'is_granted("delete", object)'),
     ],
     normalizationContext: ['groups' => ['part_lot:read', 'part_lot:read:standalone',  'api:basic:read', 'pricedetail:read'], 'openapi_definition_name' => 'Read'],
@@ -133,6 +135,25 @@ class PartLot extends AbstractDBElement implements TimeStampableInterface, Named
     #[Groups(['simple', 'extended', 'full', 'import', 'part_lot:read', 'part_lot:write'])]
     #[ORM\Column(type: Types::FLOAT)]
     protected float $amount = 0.0;
+
+    /**
+     * Doctrine optimistic-lock version for the PartLot row.
+     */
+    #[Groups(['part_lot:read'])]
+    #[ApiProperty(writable: false)]
+    #[SerializedName('stock_version')]
+    #[ORM\Version]
+    #[ORM\Column(name: 'stock_version', type: Types::INTEGER, options: ['default' => 1])]
+    protected int $stockVersion = 1;
+
+    /**
+     * Monotonic revision bumped only when quantity, mode, location, part or owner changes.
+     */
+    #[Groups(['part_lot:read'])]
+    #[ApiProperty(writable: false)]
+    #[SerializedName('stock_revision')]
+    #[ORM\Column(name: 'stock_revision', type: Types::INTEGER, options: ['default' => 1])]
+    protected int $stockRevision = 1;
 
     /**
      * @var bool determines if this lot was manually marked for refilling
@@ -319,6 +340,35 @@ class PartLot extends AbstractDBElement implements TimeStampableInterface, Named
         }
 
         return $this->amount;
+    }
+
+    public function getStoredAmount(): float
+    {
+        return $this->amount;
+    }
+
+    public function getStockVersion(): int
+    {
+        return $this->stockVersion;
+    }
+
+    public function getStockRevision(): int
+    {
+        return $this->stockRevision;
+    }
+
+    public function bumpStockRevision(): void
+    {
+        ++$this->stockRevision;
+    }
+
+    #[Groups(['part_lot:read'])]
+    #[SerializedName('stock_version_token')]
+    public function getStockVersionToken(): string
+    {
+        return $this->getPart() instanceof Part
+            ? $this->getPart()->getStockVersionToken().'-'.$this->stockRevision
+            : 'v1-0-'.$this->stockRevision;
     }
 
     /**

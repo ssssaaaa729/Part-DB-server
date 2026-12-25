@@ -22,6 +22,7 @@ declare(strict_types=1);
 
 namespace App\Entity\Parts\PartTraits;
 
+use ApiPlatform\Metadata\ApiProperty;
 use Doctrine\DBAL\Types\Types;
 use App\Entity\Parts\MeasurementUnit;
 use App\Entity\Parts\PartLot;
@@ -62,6 +63,26 @@ trait InstockTrait
     #[ORM\ManyToOne(targetEntity: MeasurementUnit::class)]
     #[ORM\JoinColumn(name: 'id_part_unit')]
     protected ?MeasurementUnit $partUnit = null;
+
+    /**
+     * Monotonic aggregate revision for all stock-relevant changes on this part.
+     * Bumped by StockRevisionSubscriber for every Part/PartLot mutation.
+     */
+    #[Groups(['part:read'])]
+    #[ApiProperty(writable: false)]
+    #[SerializedName('stock_revision')]
+    #[ORM\Column(name: 'stock_revision', type: Types::INTEGER, options: ['default' => 1])]
+    protected int $stockRevision = 1;
+
+    /**
+     * Doctrine optimistic-lock version for the Part row.
+     */
+    #[Groups(['part:read'])]
+    #[ApiProperty(writable: false)]
+    #[SerializedName('stock_version')]
+    #[ORM\Version]
+    #[ORM\Column(name: 'stock_version', type: Types::INTEGER, options: ['default' => 1])]
+    protected int $stockVersion = 1;
 
     /**
      * Get all part lots where this part is stored.
@@ -120,6 +141,28 @@ trait InstockTrait
         $this->partUnit = $partUnit;
 
         return $this;
+    }
+
+    public function getStockRevision(): int
+    {
+        return $this->stockRevision;
+    }
+
+    public function getStockVersion(): int
+    {
+        return $this->stockVersion;
+    }
+
+    public function bumpStockRevision(): void
+    {
+        ++$this->stockRevision;
+    }
+
+    #[Groups(['part:read'])]
+    #[SerializedName('stock_version_token')]
+    public function getStockVersionToken(): string
+    {
+        return sprintf('v1-%d', $this->stockRevision);
     }
 
     /**

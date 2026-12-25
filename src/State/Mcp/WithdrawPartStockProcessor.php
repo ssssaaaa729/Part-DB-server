@@ -27,7 +27,10 @@ use App\Mcp\DTO\WithdrawPartStockInput;
 use App\Services\Parts\PartLotWithdrawAddHelper;
 use App\Settings\AISettings\McpSettings;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\OptimisticLockException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Withdraws stock from a part lot, mirroring PartController::withdrawAddHandler()'s 'withdraw' action. All stock
@@ -41,6 +44,7 @@ final class WithdrawPartStockProcessor extends AbstractPartLotStockProcessor
         AuthorizationCheckerInterface $authorizationChecker,
         McpSettings $mcpSettings,
         private readonly PartLotWithdrawAddHelper $withdrawAddHelper,
+        private readonly TranslatorInterface $translator,
     ) {
         parent::__construct($entityManager, $authorizationChecker, $mcpSettings);
     }
@@ -58,8 +62,12 @@ final class WithdrawPartStockProcessor extends AbstractPartLotStockProcessor
         $part = $this->resolvePart($lot);
 
         //PartStockChangedLogEntry::withdraw() requires a non-nullable string comment, unlike this helper's own signature
-        $this->withdrawAddHelper->withdraw($lot, $data->amount, $data->comment ?? '', $timestamp, $data->deleteLotIfEmpty);
-        $this->entityManager->flush();
+        try {
+            $this->withdrawAddHelper->withdraw($lot, $data->amount, $data->comment ?? '', $timestamp, $data->deleteLotIfEmpty);
+            $this->entityManager->flush();
+        } catch (OptimisticLockException) {
+            throw new BadRequestHttpException($this->translator->trans('stock.version_conflict'));
+        }
 
         return $part;
     }

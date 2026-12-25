@@ -33,6 +33,9 @@ readonly class StocktakePartLotInput
         #[Assert\NotNull]
         #[Assert\PositiveOrZero]
         public float $actualAmount,
+        /** Strong lot version from the current part/lot read; required to prevent stale absolute counts. */
+        #[Assert\NotBlank]
+        public string $expectedVersion,
         public ?string $comment = null,
         /** @var string|null ISO 8601 timestamp of when the stocktake actually happened, if not now */
         public ?string $timestamp = null,

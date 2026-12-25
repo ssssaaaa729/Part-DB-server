@@ -9,6 +9,7 @@
                 <div class="modal-body">
                     {# non visible form elements #}
                     <input type="hidden" name="lot_id" value="">
+                    <input type="hidden" name="expected_stock_version" value="">
                     <input type="hidden" name="_token" value="{{ csrf_token('part_stocktake-' ~ part.iD) }}">
                     <input type="hidden" name="_redirect" value="{{  uri_without_host(app.request) }}">
 

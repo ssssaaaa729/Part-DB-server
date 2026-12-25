@@ -137,6 +137,7 @@ class UpdatePartProcessorTest extends WebTestCase
         //Omit the "removeLot" entirely -> it must be removed. Update "keepLot" by id. Add a brand-new lot (no id).
         $input = $this->buildInput([
             'id' => $this->part->getID(),
+            'expectedStockRevision' => $this->part->getStockRevision(),
             'partLots' => [
                 ['id' => $keepLotId, 'storageLocationId' => $storageLocation->getID()],
                 ['description' => 'New lot', 'storageLocationId' => $storageLocation2->getID(), 'amount' => 5.0],
@@ -162,6 +163,7 @@ class UpdatePartProcessorTest extends WebTestCase
 
         $input = $this->buildInput([
             'id' => $this->part->getID(),
+            'expectedStockRevision' => $this->part->getStockRevision(),
             'partLots' => [
                 ['id' => $lot->getID(), 'amount' => 999.0],
             ],
@@ -170,6 +172,20 @@ class UpdatePartProcessorTest extends WebTestCase
         $result = $this->processor->process($input, $this->getOperation());
 
         $this->assertErrorResult($result, 'withdraw_part_stock');
+    }
+
+    public function testStockSensitiveUpdateRejectsStaleRevision(): void
+    {
+        $input = $this->buildInput([
+            'id' => $this->part->getID(),
+            'expectedStockRevision' => $this->part->getStockRevision() - 1,
+            'partLots' => [],
+        ]);
+
+        $result = $this->processor->process($input, $this->getOperation());
+
+        $this->assertErrorResult($result, 'Stock changed');
+        self::assertCount(0, $this->part->getPartLots());
     }
 
     public function testExplicitNullManufacturingStatusResetsToNotSet(): void

@@ -52,11 +52,13 @@ use App\Services\LogSystem\TimeTravel;
 use App\Services\Parameters\ParameterExtractor;
 use App\Services\Parts\PartLotWithdrawAddHelper;
 use App\Services\Parts\PricedetailHelper;
+use App\Services\Parts\StockVersion;
 use App\Services\ProjectSystem\ProjectBuildPartHelper;
 use App\Settings\BehaviorSettings\PartInfoSettings;
 use App\Settings\MiscSettings\IpnSuggestSettings;
 use DateTime;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\OptimisticLockException;
 use Exception;
 use Omines\DataTablesBundle\DataTableFactory;
 use Psr\Log\LoggerInterface;
@@ -605,6 +607,15 @@ final class PartController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            if ($mode !== 'new' && $new_part->getID() !== null) {
+                $rawExpected = $form->get('expectedStockRevision')->getData();
+                $hasExpected = is_int($rawExpected) || (is_string($rawExpected) && ctype_digit($rawExpected));
+                if (!$hasExpected || (int) $rawExpected !== $new_part->getStockRevision()) {
+                    $this->addFlash('error', 'stock.version_conflict');
+                    return $this->redirectToRoute('part_edit', ['id' => $new_part->getID()]);
+                }
+            }
+
             //Upload passed files
             $attachments = $form['attachments'];
             foreach ($attachments as $attachment) {
@@ -641,7 +652,13 @@ final class PartController extends AbstractController
                 $this->em->remove($merge_infos['other_part']);
             }
 
-            $this->em->flush();
+            try {
+                $this->em->flush();
+            } catch (OptimisticLockException) {
+                $this->em->clear();
+                $this->addFlash('error', 'stock.version_conflict');
+                return $this->redirectToRoute('part_edit', ['id' => $data->getID()]);
+            }
             if ($mode === 'new') {
                 $this->addFlash('success', 'part.created_flash');
             } elseif ($mode === 'edit') {
@@ -715,6 +732,12 @@ final class PartController extends AbstractController
             throw new \RuntimeException("The origin partlot does not belong to the part!");
         }
 
+        $expectedVersion = $request->request->getString('expected_stock_version');
+        if (!hash_equals(StockVersion::forLot($partLot), $expectedVersion)) {
+            $this->addFlash('error', 'stock.version_conflict');
+            return $this->safeRedirect($request->request->get('_redirect'), 'part_info', ['id' => $part->getID()]);
+        }
+
         $actualAmount = (float) $request->request->get('actual_amount');
         $comment = $request->request->get('comment');
 
@@ -733,7 +756,13 @@ final class PartController extends AbstractController
         }
 
         //Save the changes to the DB
-        $em->flush();
+        try {
+            $em->flush();
+        } catch (OptimisticLockException) {
+            $em->clear();
+            $this->addFlash('error', 'stock.version_conflict');
+            return $this->safeRedirect($request->request->get('_redirect'), 'part_info', ['id' => $part->getID()]);
+        }
         $this->addFlash('success', 'part.withdraw.success');
 
         //If a (local) redirect was passed, then redirect there, otherwise just redirect to the part page
@@ -829,7 +858,13 @@ final class PartController extends AbstractController
             }
 
             //Save the changes to the DB
-            $em->flush();
+            try {
+                $em->flush();
+            } catch (OptimisticLockException) {
+                $em->clear();
+                $this->addFlash('error', 'stock.version_conflict');
+                return $this->safeRedirect($request->request->get('_redirect'), 'part_info', ['id' => $part->getID()]);
+            }
             $this->addFlash('success', 'part.withdraw.success');
 
         } else {

@@ -28,9 +28,13 @@ use App\Mcp\DTO\UpdatePartInput;
 use App\Services\LogSystem\EventCommentHelper;
 use App\Settings\AISettings\McpSettings;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\OptimisticLockException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Partially updates an existing part from an UpdatePartInput. Only fields that were actually present in the raw
@@ -48,6 +52,7 @@ final class UpdatePartProcessor extends AbstractPartMutationProcessor
         EventCommentHelper $eventCommentHelper,
         McpSettings $mcpSettings,
         private readonly AuthorizationCheckerInterface $authorizationChecker,
+        private readonly TranslatorInterface $translator,
     ) {
         parent::__construct($entityManager, $validator, $eventCommentHelper, $mcpSettings);
     }
@@ -68,6 +73,12 @@ final class UpdatePartProcessor extends AbstractPartMutationProcessor
             throw new AccessDeniedException(sprintf('Access denied to part with id %d.', $data->id));
         }
 
+        if ($data->wasProvided('partLots') || $data->wasProvided('partUnitId')) {
+            if ($data->expectedStockRevision === null || $data->expectedStockRevision !== $part->getStockRevision()) {
+                throw new ConflictHttpException($this->translator->trans('stock.version_conflict'));
+            }
+        }
+
         if ($data->wasProvided('name')) {
             $part->setName($data->name ?? '');
         }
@@ -78,7 +89,11 @@ final class UpdatePartProcessor extends AbstractPartMutationProcessor
 
         $this->applyLogComment($data->logComment);
 
-        $this->entityManager->flush();
+        try {
+            $this->entityManager->flush();
+        } catch (OptimisticLockException) {
+            throw new BadRequestHttpException($this->translator->trans('stock.version_conflict'));
+        }
 
         return $part;
     }

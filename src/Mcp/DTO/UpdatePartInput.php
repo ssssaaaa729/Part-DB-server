@@ -34,6 +34,7 @@ final readonly class UpdatePartInput extends AbstractPartWriteInput
 {
     /**
      * @param int         $id   The database ID of the part to update. Required.
+     * @param int|null    $expectedStockRevision Required when `partUnitId` or `partLots` is supplied; use the part's current stockRevision.
      * @param string|null $name Pass null (or "") to clear - though an empty name will likely fail validation.
      */
     public function __construct(
@@ -66,6 +67,7 @@ final readonly class UpdatePartInput extends AbstractPartWriteInput
         ?string $providerId,
         ?string $providerUrl,
         ?string $logComment,
+        public ?int $expectedStockRevision,
         array $providedFields,
     ) {
         parent::__construct(
@@ -106,6 +108,7 @@ final readonly class UpdatePartInput extends AbstractPartWriteInput
             ...self::extractSharedFields($data),
             id: (int) ($data['id'] ?? 0),
             name: PartInputHelpers::str($data, 'name'),
+            expectedStockRevision: PartInputHelpers::int($data, 'expectedStockRevision'),
             providedFields: array_fill_keys(array_keys($data), true),
         );
     }

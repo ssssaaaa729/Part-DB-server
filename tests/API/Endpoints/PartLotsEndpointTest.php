@@ -85,9 +85,84 @@ final class PartLotsEndpointTest extends CrudEndpointTestCase
 
     public function testUpdateItem(): void
     {
-        $this->_testPatchItem(1, [
-           'amount' => 220
+        $client = self::createAuthenticatedClient();
+        $lotResponse = $client->request('GET', '/api/part_lots/1');
+        self::assertResponseIsSuccessful();
+        $lot = $lotResponse->toArray();
+        $partIri = is_array($lot['part'] ?? null) ? ($lot['part']['@id'] ?? null) : ($lot['part'] ?? null);
+        self::assertIsString($partIri);
+
+        $partResponse = $client->request('GET', $partIri);
+        self::assertResponseIsSuccessful();
+        $part = $partResponse->toArray();
+
+        $version = sprintf(
+            '"v1-%d-%d"',
+            $part['stock_revision'],
+            $lot['stock_revision'],
+        );
+        $response = $client->request('PATCH', '/api/part_lots/1', [
+            'json' => ['amount' => 220],
+            'headers' => [
+                'Content-Type' => 'application/merge-patch+json',
+                'If-Match' => $version,
+            ],
         ]);
+        self::assertResponseIsSuccessful();
+        self::assertResponseHeaderSame('content-type', 'application/ld+json');
+        self::assertJsonContains(['amount' => 220]);
+    }
+
+    public function testMetadataPatchDoesNotRequireStockVersion(): void
+    {
+        $client = self::createAuthenticatedClient();
+        $response = $client->request('PATCH', '/api/part_lots/1', [
+            'json' => ['description' => 'Metadata-only edit'],
+            'headers' => ['Content-Type' => 'application/merge-patch+json'],
+        ]);
+        self::assertResponseIsSuccessful();
+        self::assertJsonContains(['description' => 'Metadata-only edit', 'amount' => 1]);
+    }
+
+    public function testStockPatchCannotChangeOwningPart(): void
+    {
+        $client = self::createAuthenticatedClient();
+        $lotResponse = $client->request('GET', '/api/part_lots/1');
+        self::assertResponseIsSuccessful();
+        $lot = $lotResponse->toArray();
+        $partResponse = $client->request('GET', '/api/parts/3');
+        self::assertResponseIsSuccessful();
+        $part = $partResponse->toArray();
+        $version = sprintf('"v1-%d-%d"', $part['stock_revision'], $lot['stock_revision']);
+
+        $response = $client->request('PATCH', '/api/part_lots/1', [
+            'json' => ['part' => '/api/parts/1'],
+            'headers' => [
+                'Content-Type' => 'application/merge-patch+json',
+                'If-Match' => $version,
+            ],
+        ]);
+        self::assertResponseStatusCodeSame(409);
+        self::assertStringContainsString('owning part', (string) $response->getContent(false));
+    }
+
+    public function testPatchRequiresCurrentStockVersion(): void
+    {
+        $client = self::createAuthenticatedClient();
+        $response = $client->request('PATCH', '/api/part_lots/1', [
+            'json' => ['amount' => 220],
+            'headers' => ['Content-Type' => 'application/merge-patch+json'],
+        ]);
+        self::assertResponseStatusCodeSame(428);
+
+        $response = $client->request('PATCH', '/api/part_lots/1', [
+            'json' => ['amount' => 220],
+            'headers' => [
+                'Content-Type' => 'application/merge-patch+json',
+                'If-Match' => '"v1-0-0-0"',
+            ],
+        ]);
+        self::assertResponseStatusCodeSame(412);
     }
 
     public function testDeleteItem(): void
