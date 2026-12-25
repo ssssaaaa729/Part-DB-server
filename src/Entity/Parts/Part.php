@@ -41,6 +41,7 @@ use App\ApiPlatform\Filter\EntityFilter;
 use App\ApiPlatform\Filter\LikeFilter;
 use App\ApiPlatform\Filter\PartStoragelocationFilter;
 use App\ApiPlatform\Filter\TagFilter;
+use App\ApiPlatform\PartPatchProcessor;
 use App\DataTables\Filters\PartSearchFilter;
 use App\Entity\Attachments\Attachment;
 use App\Entity\Attachments\AttachmentContainingDBElement;
@@ -125,7 +126,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         ], security: 'is_granted("read", object)'),
         new GetCollection(security: 'is_granted("@parts.read")'),
         new Post(securityPostDenormalize: 'is_granted("create", object)'),
-        new Patch(security: 'is_granted("edit", object)'),
+        new Patch(security: 'is_granted("edit", object)', processor: PartPatchProcessor::class),
         new Delete(security: 'is_granted("delete", object)'),
     ],
     normalizationContext: ['groups' => ['part:read', 'provider_reference:read', 'api:basic:read', 'part_lot:read'], 'openapi_definition_name' => 'Read'],
@@ -191,7 +192,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         ),
         'update_part' => new McpTool(
             title: 'Update an existing part',
-            description: 'Update an existing part by its database ID. Only the fields you actually provide are changed; any field you omit is left completely untouched, including nested collections (partLots, parameters, orderdetails, associatedPartsAsOwner) - provide an item\'s "id" to update it, omit "id" to create a new one, and omit a previously-existing item entirely to remove it. To change a lot\'s stock amount use the withdraw_part_stock/add_part_stock/stocktake_part_lot tools instead - "amount" may only be set here when creating a brand-new lot. providerKey/providerId can be used to link or unlink the part to an external info provider (set both to link, both to null to unlink - they must be changed together).',
+            description: 'Update an existing part by its database ID. Only the fields you actually provide are changed; any field you omit is left completely untouched, including nested collections (partLots, parameters, orderdetails, associatedPartsAsOwner) - provide an item\'s "id" to update it, omit "id" to create a new one, and omit a previously-existing item entirely to remove it. When providing partLots or partUnitId, also provide expectedStockRevision from the current part read so stale stock-relevant edits are rejected. To change a lot\'s stock amount use the withdraw_part_stock/add_part_stock/stocktake_part_lot tools instead - "amount" may only be set here when creating a brand-new lot. providerKey/providerId can be used to link or unlink the part to an external info provider (set both to link, both to null to unlink - they must be changed together).',
             annotations: ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
             normalizationContext: [
                 'groups' => ['part:read', 'provider_reference:read', 'api:basic:read', 'part_lot:read', 'orderdetail:read', 'pricedetail:read', 'parameter:read', 'attachment:read', 'eda_info:read'],
@@ -241,7 +242,7 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
         ),
         'stocktake_part_lot' => new McpTool(
             title: 'Perform a stocktake on a part lot',
-            description: 'Set a part lot\'s stock to a known actual amount (a "stocktake"/inventory count), clearing its unknown-instock flag if set. Returns the updated part.',
+            description: 'Set a part lot\'s stock to a known actual amount (a "stocktake"/inventory count), clearing its unknown-instock flag if set. Requires expectedVersion from the current part/lot read so stale counts are rejected. Returns the updated part.',
             annotations: ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => true, 'openWorldHint' => false],
             normalizationContext: [
                 'groups' => ['part:read', 'provider_reference:read', 'api:basic:read', 'part_lot:read', 'orderdetail:read', 'pricedetail:read', 'parameter:read', 'attachment:read', 'eda_info:read'],

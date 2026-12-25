@@ -14,6 +14,13 @@ controllers:
         # Match only locales like de_DE or de
         _locale: "^[a-z]{2}(_[A-Z]{2})?$"
 
+# Fixed, non-localized routes used by the server-side Selector stock adapter.
+stock_api_controllers:
+    resource:
+        path: ../../src/Controller/Api/
+        namespace: App\Controller\Api
+    type: attribute
+
 oauth_server_controllers:
     resource:
         path: ../../src/Controller/OAuth/NonLocalized/

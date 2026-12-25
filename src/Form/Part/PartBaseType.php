@@ -50,6 +50,7 @@ use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
+use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\ResetType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
@@ -74,6 +75,11 @@ class PartBaseType extends AbstractType
         /** @var Part $part */
         $part = $builder->getData();
         $new_part = null === $part->getID();
+
+        $builder->add('expectedStockRevision', HiddenType::class, [
+            'mapped' => false,
+            'data' => $new_part ? '' : $part->getStockRevision(),
+        ]);
 
         /** @var PartDetailDTO|null $dto */
         $dto = $options['info_provider_dto'];

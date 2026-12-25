@@ -13686,5 +13686,41 @@ BuerklinAPI认证服务器：每分钟10次请求/IP地址</target>
         <target>可以使用这个随机生成的值(请勿公开)：</target>
       </segment>
     </unit>
+    <unit id="sV1x9Qa" name="stock.version_conflict">
+      <segment state="translated">
+        <source>stock.version_conflict</source>
+        <target>库存已被其他操作修改，请刷新页面后重试。</target>
+      </segment>
+    </unit>
+    <unit id="sV1iM1" name="stock.if_match_required">
+      <segment state="translated">
+        <source>stock.if_match_required</source>
+        <target>本次修改需要提供当前库存版本（If-Match）请求头。</target>
+      </segment>
+    </unit>
+    <unit id="sV1aD2" name="stock.access_denied">
+      <segment state="translated">
+        <source>stock.access_denied</source>
+        <target>你没有权限访问该库存操作。</target>
+      </segment>
+    </unit>
+    <unit id="sV1oC3" name="stock.operation_conflict">
+      <segment state="translated">
+        <source>stock.operation_conflict</source>
+        <target>该操作标识已用于不同库存命令，本次未执行。</target>
+      </segment>
+    </unit>
+    <unit id="sV1lC4" name="stock.operation_log_comment">
+      <segment state="translated">
+        <source>stock.operation_log_comment</source>
+        <target>Selector 库存操作 %operation_id%</target>
+      </segment>
+    </unit>
+    <unit id="sV1oW5" name="stock.ownership_change_denied">
+      <segment state="translated">
+        <source>stock.ownership_change_denied</source>
+        <target>禁止通过该 PATCH 接口修改库存记录所属器件，本次未执行。</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

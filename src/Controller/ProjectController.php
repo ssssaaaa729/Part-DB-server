@@ -37,6 +37,7 @@ use App\Services\ProjectSystem\ProjectBuildHelper;
 use App\Settings\BehaviorSettings\TableSettings;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\OptimisticLockException;
 use League\Csv\SyntaxError;
 use Omines\DataTablesBundle\DataTableFactory;
 use Psr\Log\LoggerInterface;
@@ -176,13 +177,26 @@ class ProjectController extends AbstractController
                 //Ensure that the user is allowed to perform every single stock operation of this build
                 $this->denyAccessUnlessBuildAllowed($projectBuildRequest);
 
-                //We have to do a flush already here, so that the newly created partLot gets an ID and can be logged to DB later.
-                $entityManager->flush();
-                $buildHelper->doBuild($projectBuildRequest);
-                $entityManager->flush();
+                $projectId = $project->getID();
+                try {
+                    // Both flushes must commit or roll back together, including a newly created build lot.
+                    $entityManager->wrapInTransaction(function () use ($entityManager, $buildHelper, $projectBuildRequest): void {
+                        $entityManager->flush();
+                        $buildHelper->doBuild($projectBuildRequest);
+                        $entityManager->flush();
+                    });
+                } catch (OptimisticLockException) {
+                    $entityManager->clear();
+                    $this->addFlash('error', 'stock.version_conflict');
+                    return $this->redirectToRoute('project_build', ['id' => $projectId, 'n' => $number_of_builds]);
+                } catch (\RuntimeException) {
+                    $entityManager->clear();
+                    $this->addFlash('error', 'project.build.flash.invalid_input');
+                    return $this->redirectToRoute('project_build', ['id' => $projectId, 'n' => $number_of_builds]);
+                }
                 $this->addFlash('success', 'project.build.flash.success');
 
-                return $this->safeRedirect($request->get('_redirect'), 'project_info', ['id' => $project->getID()]);
+                return $this->safeRedirect($request->get('_redirect'), 'project_info', ['id' => $projectId]);
             }
 
             $this->addFlash('error', 'project.build.flash.invalid_input');

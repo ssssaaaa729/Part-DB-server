@@ -16,6 +16,7 @@ export default class extends Controller
         // Extract info from button attributes
         const lotID = button.getAttribute('data-lot-id');
         const lotAmount = button.getAttribute('data-lot-amount');
+        const stockVersion = button.getAttribute('data-stock-version');
 
         //Find the expected amount field and set the value to the lot amount
         const expectedAmountInput = this.element.querySelector('#stocktake-modal-expected-amount');
@@ -23,5 +24,6 @@ export default class extends Controller
 
         //Set the action and lotID inputs in the form
         this.element.querySelector('input[name="lot_id"]').setAttribute('value', lotID);
+        this.element.querySelector('input[name="expected_stock_version"]').setAttribute('value', stockVersion);
     }
 }

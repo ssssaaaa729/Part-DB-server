@@ -31,6 +31,7 @@ use App\Entity\UserSystem\User;
 use App\Mcp\DTO\AddPartStockInput;
 use App\Mcp\DTO\StocktakePartLotInput;
 use App\Mcp\DTO\WithdrawPartStockInput;
+use App\Services\Parts\StockVersion;
 use App\Settings\AISettings\McpSettings;
 use App\State\Mcp\AddPartStockProcessor;
 use App\State\Mcp\StocktakePartLotProcessor;
@@ -119,10 +120,31 @@ class PartLotStockProcessorsTest extends WebTestCase
 
         /** @var StocktakePartLotProcessor $processor */
         $processor = self::getContainer()->get(StocktakePartLotProcessor::class);
-        $processor->process(new StocktakePartLotInput(lotId: $lot->getID(), actualAmount: 42.0), new Post());
+        $processor->process(new StocktakePartLotInput(
+            lotId: $lot->getID(),
+            actualAmount: 42.0,
+            expectedVersion: StockVersion::forLot($lot),
+        ), new Post());
 
         self::assertSame(42.0, $lot->getAmount());
         self::assertNotNull($lot->getLastStocktakeAt());
+    }
+
+    public function testStocktakeRejectsStaleLotVersion(): void
+    {
+        $lot = $this->createLot(10.0);
+        $stale = StockVersion::forLot($lot);
+
+        /** @var StocktakePartLotProcessor $processor */
+        $processor = self::getContainer()->get(StocktakePartLotProcessor::class);
+        $result = $processor->process(new StocktakePartLotInput(
+            lotId: $lot->getID(),
+            actualAmount: 42.0,
+            expectedVersion: $stale.'-stale',
+        ), new Post());
+
+        $this->assertErrorResult($result, 'Stock changed');
+        self::assertSame(10.0, $lot->getAmount());
     }
 
     /**

@@ -16292,5 +16292,41 @@ Buerklin-API Authentication server:
         <target>Return to scanner after creating a new part</target>
       </segment>
     </unit>
+    <unit id="sV1x9Qa" name="stock.version_conflict">
+      <segment state="translated">
+        <source>stock.version_conflict</source>
+        <target>Stock changed while you were editing it. Reload the page and try again.</target>
+      </segment>
+    </unit>
+    <unit id="sV1iM1" name="stock.if_match_required">
+      <segment state="translated">
+        <source>stock.if_match_required</source>
+        <target>A current If-Match stock version header is required for this change.</target>
+      </segment>
+    </unit>
+    <unit id="sV1aD2" name="stock.access_denied">
+      <segment state="translated">
+        <source>stock.access_denied</source>
+        <target>You do not have permission to access this stock operation.</target>
+      </segment>
+    </unit>
+    <unit id="sV1oC3" name="stock.operation_conflict">
+      <segment state="translated">
+        <source>stock.operation_conflict</source>
+        <target>This operation_id was already used for a different stock command; nothing was executed.</target>
+      </segment>
+    </unit>
+    <unit id="sV1lC4" name="stock.operation_log_comment">
+      <segment state="translated">
+        <source>stock.operation_log_comment</source>
+        <target>Selector stock operation %operation_id%</target>
+      </segment>
+    </unit>
+    <unit id="sV1oW5" name="stock.ownership_change_denied">
+      <segment state="translated">
+        <source>stock.ownership_change_denied</source>
+        <target>Changing a stock record's owning part through this PATCH endpoint is not allowed; nothing was executed.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

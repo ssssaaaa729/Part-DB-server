@@ -100,7 +100,7 @@
 
                         <button type="button" class="btn-primary btn" data-bs-toggle="modal" data-bs-target="#stocktake-modal" title="{% trans %}part.info.stocktake_modal.title{% endtrans %}"
                                 {% if not is_granted('stocktake', lot) %}disabled{% endif %}
-                                data-lot-id="{{ lot.id }}" data-lot-amount="{{ lot.amount }}"><i class="fas fa-clipboard-check fa-fw"></i></button>
+                                data-lot-id="{{ lot.id }}" data-lot-amount="{{ lot.amount }}" data-stock-version="{{ lot.stockVersionToken }}"><i class="fas fa-clipboard-check fa-fw"></i></button>
                     </div>
                 </td>
                 <td>
